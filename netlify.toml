@@ -5,6 +5,9 @@
 [build.environment]
   NODE_VERSION = "22"
   BUN_VERSION = "latest"
+  # PUBLIC_* vars are intentionally exposed to the browser (that's what PUBLIC_ means).
+  # Tell Netlify's secret scanner to not treat their values as secrets.
+  SECRETS_SCAN_OMIT_KEYS = "PUBLIC_SANITY_PROJECT_ID,PUBLIC_SANITY_DATASET"
 
 # Security headers
 [[headers]]
