@@ -7,40 +7,20 @@
  *
  * Pages access data through `getCollection()` and `getEntry()` from 'astro:content',
  * never through direct sanityClient calls.
+ *
+ * SCHEMA DESIGN NOTES:
+ * - Sanity returns `null` (not `undefined`) for empty optional fields.
+ *   In JavaScript typeof null === "object", so Zod's .optional() fails.
+ *   Use .nullish() for all optional scalar fields (accepts undefined AND null).
+ * - Complex nested objects (images, author, body) use z.any() to avoid
+ *   strict structural mismatches. Type safety for these is handled at the
+ *   page level via the urlForImage() helper and PortableText component.
  */
 import { defineCollection, z } from 'astro:content';
 import { sanityClient } from './lib/sanity';
 import { ALL_POSTS_QUERY, ALL_AUTHORS_QUERY } from './lib/queries';
 
 // ─── Shared sub-schemas ───────────────────────────────────────────────────────
-
-const SanityAssetSchema = z.object({
-  _id: z.string(),
-  _type: z.string(),
-  url: z.string().optional(),
-  metadata: z
-    .object({
-      dimensions: z
-        .object({ width: z.number(), height: z.number(), aspectRatio: z.number() })
-        .optional(),
-      lqip: z.string().optional(),
-    })
-    .optional(),
-});
-
-const SanityImageSchema = z.object({
-  _type: z.literal('image'),
-  asset: z.object({
-    _ref: z.string(),
-    _type: z.literal('reference'),
-  }),
-  hotspot: z
-    .object({ x: z.number(), y: z.number(), height: z.number(), width: z.number() })
-    .optional(),
-  alt: z.string().optional(),
-  // Resolved asset fields (when using `asset->` in GROQ)
-  // asset can be either a reference stub or the fully resolved document
-}).catchall(z.unknown());
 
 const SanitySlugSchema = z.object({
   _type: z.literal('slug'),
@@ -78,20 +58,15 @@ const posts = defineCollection({
     _id: z.string(),
     title: z.string(),
     slug: SanitySlugSchema,
-    publishedAt: z.string().optional(),
-    excerpt: z.string().optional(),
-    mainImage: SanityImageSchema.optional(),
-    author: z
-      .object({
-        name: z.string(),
-        slug: SanitySlugSchema.optional(),
-        image: SanityImageSchema.optional(),
-      })
-      .optional(),
-    categories: z.array(CategorySchema).optional(),
-    // Portable Text — kept as z.array(z.any()) because the PortableText
-    // renderer handles the complex nested structure at render time.
-    body: z.array(z.any()).optional(),
+    // .nullish() = accepts undefined AND null (Sanity returns null for empty fields)
+    publishedAt: z.string().nullish(),
+    excerpt: z.string().nullish(),
+    // z.any() for complex nested objects — structural validation happens at runtime
+    // via urlForImage() helper (images) and PortableText component (body)
+    mainImage: z.any(),
+    author: z.any(),
+    categories: z.array(CategorySchema).nullish(),
+    body: z.array(z.any()).nullish(),
   }),
 });
 
@@ -117,9 +92,9 @@ const authors = defineCollection({
   schema: z.object({
     _id: z.string(),
     name: z.string(),
-    slug: SanitySlugSchema.optional(),
-    image: SanityImageSchema.optional(),
-    bio: z.array(z.any()).optional(),
+    slug: SanitySlugSchema.nullish(),
+    image: z.any(),
+    bio: z.array(z.any()).nullish(),
   }),
 });
 
