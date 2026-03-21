@@ -21,8 +21,10 @@ Thumbs.db
 .idea/
 .vscode/settings.json
 
-# Bun
-bun.lockb
+# Bun — el lockfile debe commitearse (como package-lock.json) para que
+# Netlify detecte bun como package manager y para builds reproducibles.
+# Bun v1.1+ genera bun.lock (texto). Bun <v1.1 generaba bun.lockb (binario).
+# Ninguno de los dos debe ignorarse.
 
 # Logs
 *.log
