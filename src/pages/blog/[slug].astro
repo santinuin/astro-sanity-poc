@@ -1,0 +1,231 @@
+---
+/**
+ * Individual blog post page — statically generated for every post slug.
+ *
+ * Data flow (build-time only):
+ *  1. getStaticPaths() reads the `posts` Content Collection (already fetched
+ *     from Sanity by the loader in src/content/config.ts).
+ *  2. Each post is passed as a prop — no second network call.
+ *  3. Astro's <Image> downloads and optimises the mainImage at build time.
+ *  4. PortableText renders the body using astro-portabletext (static HTML).
+ *
+ * IMPORTANT: This file must not import sanityClient directly.
+ *            All data comes through getCollection / getEntry.
+ */
+import type { CollectionEntry } from 'astro:content';
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Layout from '../../layouts/Layout.astro';
+import PortableText from '../../components/PortableText.astro';
+import { getImageUrl } from '../../lib/image';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+}
+
+const { post } = Astro.props;
+const { title, publishedAt, excerpt, mainImage, author, categories, body } = post.data;
+
+// Build the hero image URL; Astro's <Image> will download and optimise it.
+const heroImageUrl = mainImage ? getImageUrl(mainImage, { width: 860, height: 480 }) : null;
+const authorImageUrl =
+  author?.image ? getImageUrl(author.image, { width: 64, height: 64 }) : null;
+
+const formattedDate = publishedAt
+  ? new Date(publishedAt).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+  : null;
+---
+
+<Layout
+  title={`${title} — astro-sanity-poc`}
+  description={excerpt}
+  ogImage={heroImageUrl ?? undefined}
+>
+  <article class="post">
+    <!-- ── Hero image ── -->
+    {
+      heroImageUrl && (
+        <div class="hero-image">
+          <Image
+            src={heroImageUrl}
+            alt={mainImage?.alt ?? title}
+            width={860}
+            height={480}
+            loading="eager"
+            decoding="async"
+          />
+        </div>
+      )
+    }
+
+    <!-- ── Post header ── -->
+    <header class="post-header">
+      <!-- Categories -->
+      {
+        categories && categories.length > 0 && (
+          <ul class="categories">
+            {categories.map((cat) => (
+              <li class="category">{cat.title}</li>
+            ))}
+          </ul>
+        )
+      }
+
+      <h1>{title}</h1>
+
+      {excerpt && <p class="excerpt">{excerpt}</p>}
+
+      <!-- Author + date row -->
+      <div class="byline">
+        {
+          author && (
+            <div class="author">
+              {authorImageUrl && (
+                <Image
+                  src={authorImageUrl}
+                  alt={author.name}
+                  width={40}
+                  height={40}
+                  class="avatar"
+                  loading="eager"
+                  decoding="async"
+                />
+              )}
+              <span>{author.name}</span>
+            </div>
+          )
+        }
+        {
+          formattedDate && (
+            <time datetime={publishedAt} class="date">
+              {formattedDate}
+            </time>
+          )
+        }
+      </div>
+    </header>
+
+    <!-- ── Post body (Portable Text → static HTML) ── -->
+    <div class="post-body">
+      <PortableText portableText={body} />
+    </div>
+
+    <!-- ── Back link ── -->
+    <nav class="post-nav">
+      <a href="/blog">← Back to blog</a>
+    </nav>
+  </article>
+</Layout>
+
+<style>
+  .post {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .hero-image {
+    margin-bottom: 2rem;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .hero-image img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .post-header {
+    margin-bottom: 2.5rem;
+  }
+
+  .categories {
+    display: flex;
+    list-style: none;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .category {
+    background: #f0f0f0;
+    padding: 0.2em 0.7em;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+
+  h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 0.75rem;
+  }
+
+  .excerpt {
+    font-size: 1.1rem;
+    color: var(--color-muted);
+    margin-bottom: 1.25rem;
+    line-height: 1.55;
+  }
+
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+    color: var(--color-muted);
+  }
+
+  .author {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  :global(.avatar) {
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .date::before {
+    content: '·';
+    margin-right: 1rem;
+  }
+
+  .post-body {
+    font-size: 1.05rem;
+    line-height: 1.75;
+    border-top: 1px solid var(--color-border);
+    padding-top: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .post-nav {
+    border-top: 1px solid var(--color-border);
+    padding-top: 1.5rem;
+  }
+
+  .post-nav a {
+    font-weight: 600;
+  }
+</style>

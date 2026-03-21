@@ -1,0 +1,32 @@
+{
+  "name": "astro-sanity-poc",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "sanity": "sanity dev",
+    "typegen": "sanity typegen generate",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/react": "^5.0.1",
+    "@portabletext/types": "^2.0.13",
+    "@sanity/astro": "^3.3.1",
+    "@sanity/client": "^6.22.0",
+    "@sanity/image-url": "^1.0.2",
+    "astro": "^6.0.8",
+    "astro-portabletext": "^0.11.1",
+    "groq": "^3.0.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "sanity": "^3.65.0",
+    "styled-components": "^6.3.12"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.7.0"
+  }
+}

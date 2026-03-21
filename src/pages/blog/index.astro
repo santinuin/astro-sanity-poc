@@ -1,0 +1,187 @@
+---
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Layout from '../../layouts/Layout.astro';
+import { getImageUrl } from '../../lib/image';
+
+// All posts sorted newest-first, loaded from the Sanity Content Collection loader
+const allPosts = await getCollection('posts');
+const posts = allPosts.sort((a, b) => {
+  const dateA = a.data.publishedAt ? new Date(a.data.publishedAt).getTime() : 0;
+  const dateB = b.data.publishedAt ? new Date(b.data.publishedAt).getTime() : 0;
+  return dateB - dateA;
+});
+---
+
+<Layout title="Blog — astro-sanity-poc" description="All posts from the astro-sanity-poc blog.">
+  <h1>Blog</h1>
+  <p class="subtitle">{posts.length} post{posts.length !== 1 ? 's' : ''}</p>
+
+  {
+    posts.length === 0 ? (
+      <p class="empty">
+        No posts yet. Create your first post in the{' '}
+        <a href="/studio">Sanity Studio</a>.
+      </p>
+    ) : (
+      <ul class="post-list">
+        {posts.map((post) => {
+          const imageUrl = post.data.mainImage
+            ? getImageUrl(post.data.mainImage, { width: 320, height: 180 })
+            : null;
+
+          return (
+            <li class="post-item">
+              <a href={`/blog/${post.id}`} class="post-link">
+                {imageUrl && (
+                  <div class="thumb">
+                    <Image
+                      src={imageUrl}
+                      alt={post.data.mainImage?.alt ?? post.data.title}
+                      width={320}
+                      height={180}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div class="post-meta">
+                  <h2>{post.data.title}</h2>
+                  {post.data.excerpt && (
+                    <p class="excerpt">{post.data.excerpt}</p>
+                  )}
+                  <div class="row">
+                    {post.data.publishedAt && (
+                      <time datetime={post.data.publishedAt}>
+                        {new Date(post.data.publishedAt).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })}
+                      </time>
+                    )}
+                    {post.data.author && (
+                      <span class="author">by {post.data.author.name}</span>
+                    )}
+                    {post.data.categories && post.data.categories.length > 0 && (
+                      <ul class="tags">
+                        {post.data.categories.map((cat) => (
+                          <li class="tag">{cat.title}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+</Layout>
+
+<style>
+  h1 {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-bottom: 0.25rem;
+  }
+
+  .subtitle {
+    color: var(--color-muted);
+    margin-bottom: 2.5rem;
+  }
+
+  .post-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .post-item {
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 1.5rem;
+  }
+
+  .post-link {
+    display: flex;
+    gap: 1.25rem;
+    color: var(--color-text);
+    text-decoration: none;
+    align-items: flex-start;
+  }
+
+  .post-link:hover h2 {
+    color: var(--color-accent);
+  }
+
+  .thumb {
+    flex-shrink: 0;
+    width: 160px;
+    height: 90px;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .post-meta {
+    flex: 1;
+  }
+
+  h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    line-height: 1.35;
+  }
+
+  .excerpt {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+
+  .author::before {
+    content: '·';
+    margin-right: 0.75rem;
+  }
+
+  .tags {
+    display: flex;
+    list-style: none;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    background: #f0f0f0;
+    padding: 0.1em 0.5em;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    color: var(--color-text);
+  }
+
+  .empty {
+    color: var(--color-muted);
+  }
+</style>

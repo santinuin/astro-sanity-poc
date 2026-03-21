@@ -1,0 +1,59 @@
+---
+/**
+ * Renders an inline image node that appears inside Portable Text body content.
+ *
+ * The `node` prop is passed automatically by astro-portabletext when it
+ * encounters a block of type "image" in the body array.
+ *
+ * Build-time behaviour:
+ *   1. urlForImage() generates a cdn.sanity.io URL.
+ *   2. Astro's <Image> downloads and optimises that URL at build time.
+ *   3. The final <img> src references /_astro/... — no runtime Sanity CDN calls.
+ */
+import { Image } from 'astro:assets';
+import { getImageUrl } from '../lib/image';
+
+interface Props {
+  node: {
+    asset: { _ref: string; _type: 'reference' };
+    alt?: string;
+    caption?: string;
+  };
+}
+
+const { node } = Astro.props;
+const src = getImageUrl(node.asset, { width: 860 });
+const alt = node.alt ?? '';
+---
+
+<figure class="pt-image">
+  <Image
+    src={src}
+    alt={alt}
+    width={860}
+    height={480}
+    inferSize
+    loading="lazy"
+    decoding="async"
+  />
+  {node.caption && <figcaption>{node.caption}</figcaption>}
+</figure>
+
+<style>
+  .pt-image {
+    margin: 2rem 0;
+  }
+
+  .pt-image img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--color-muted, #666);
+    text-align: center;
+  }
+</style>
