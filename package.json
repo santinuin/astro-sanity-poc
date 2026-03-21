@@ -2,6 +2,7 @@
   "name": "astro-sanity-poc",
   "type": "module",
   "version": "0.1.0",
+  "packageManager": "bun@1.3.11",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
