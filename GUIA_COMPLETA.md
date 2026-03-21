@@ -22,6 +22,25 @@
 
 ---
 
+## Lecciones clave aprendidas en este PoC
+
+> Leer esto antes de arrancar el proyecto real. Son los errores que ya cometimos una vez.
+
+| # | Lección | Detalle |
+|---|---------|---------|
+| 1 | **Commitear el lockfile** | `bun.lock` NUNCA va en `.gitignore`. Sin él Netlify usa npm y falla |
+| 2 | **Declarar el package manager** | `"packageManager": "bun@x.x.x"` en `package.json` es la señal más confiable para Netlify |
+| 3 | **Versiones compatibles** | `@sanity/astro@3.x` requiere `@sanity/client@7.x`. Verificar compatibilidad al actualizar |
+| 4 | **Nunca `asset->` en queries de loaders** | Dereferencear el asset rompe el schema Zod. Usar `image` sin dereferencear |
+| 5 | **CORS con credentials** | Sin ✓ "Allow credentials" el Studio puede leer pero no guardar |
+| 6 | **Dos prefijos de env vars** | `PUBLIC_*` = Astro. `SANITY_STUDIO_*` = CLI de Sanity en local. Son los mismos valores, distintos nombres |
+| 7 | **`SANITY_STUDIO_*` solo en local** | No agregarlas a Netlify. No commitearlas en `.env.example` con valores reales |
+| 8 | **Secret scanner de Netlify** | `PUBLIC_*` son públicas por diseño. Declarar en `netlify.toml`: `SECRETS_SCAN_OMIT_KEYS` |
+| 9 | **Node.js >= 22.12** | Astro v6 y Sanity CLI lo requieren. Usar fnm/nvm para gestionar versiones |
+| 10 | **Studio no embebible en `output: 'static'`** | `@sanity/astro` requiere `output: 'hybrid'` + adapter para el Studio. Para SSG puro, usar `sanity.studio` |
+
+---
+
 ## 1. ¿Qué es cada herramienta y por qué usarla?
 
 ### Astro
@@ -777,7 +796,11 @@ las traducciones de documentos.
 - [ ] Lighthouse score > 90 en Performance
 
 ### Netlify
-- [ ] Variables de entorno de producción configuradas en Netlify
+- [ ] Variables de entorno configuradas: `PUBLIC_SANITY_PROJECT_ID`, `PUBLIC_SANITY_DATASET`, `SANITY_API_READ_TOKEN` (sensitive)
+- [ ] **NO** agregar `SANITY_STUDIO_*` a Netlify — solo son necesarias en local
+- [ ] `"packageManager": "bun@x.x.x"` en `package.json` para que Netlify use bun
+- [ ] `bun.lock` commiteado en el repo (nunca en `.gitignore`)
+- [ ] `SECRETS_SCAN_OMIT_KEYS = "PUBLIC_SANITY_PROJECT_ID,PUBLIC_SANITY_DATASET"` en `netlify.toml`
 - [ ] Webhook de Sanity apuntando al Deploy Hook de Netlify
 - [ ] Dominio personalizado configurado (si aplica)
 - [ ] HTTPS activo (Netlify lo hace automático)
@@ -793,14 +816,32 @@ las traducciones de documentos.
 
 ## 11. Problemas comunes y soluciones
 
+Tabla completa incluyendo todos los problemas encontrados durante el desarrollo y deploy de este PoC.
+
+### Errores de desarrollo local
+
 | Error | Causa | Solución |
 |-------|-------|---------|
-| `Configuration must contain 'projectId'` | Falta el `.env` o las variables no tienen el prefijo correcto | Verificar `.env` tiene `PUBLIC_SANITY_PROJECT_ID` y `SANITY_STUDIO_PROJECT_ID` |
-| `Unauthorized - Session not found` | Token de Sanity inválido o ausente | Crear token Viewer en sanity.io/manage y ponerlo en `SANITY_API_READ_TOKEN` |
-| `Request error` en el Studio browser | El origen no está en la lista CORS | Agregar la URL en sanity.io/manage → API → CORS origins |
-| `LegacyContentConfigError` | Archivo en `src/content/config.ts` (Astro v5 path) | Mover a `src/content.config.ts` (Astro v6 path) |
-| `is not a function` en `@sanity/astro` | Interop CJS/ESM | Usar `const sanity = _sanityPkg.default ?? _sanityPkg` |
-| `groq` no es export de `@sanity/client` | En v6 fue separado | `import groq from 'groq'` (default export) |
-| `NoAdapterInstalled` | Studio embebido con `output: 'static'` | Quitar `studioBasePath` o cambiar a `output: 'hybrid'` + adapter |
-| Build lento con muchas noticias | Queries traen demasiados datos | Proyectar solo campos necesarios en cada query GROQ |
-| `EBADENGINE` warnings en `npm install` | Node.js < 22.12 | Actualizar Node con `nvm install 22 && nvm use 22` |
+| `Configuration must contain 'projectId'` al correr `bun run dev` | No existe `.env` o faltan las variables | Crear `.env` desde `.env.example` con valores reales |
+| `Configuration must contain 'projectId'` en Studio browser | `bunx sanity dev` no expone `PUBLIC_*`, solo `SANITY_STUDIO_*` | Agregar `SANITY_STUDIO_PROJECT_ID` y `SANITY_STUDIO_DATASET` al `.env` local |
+| `Request error` al **leer** en Studio | Origen no está en CORS | Agregar `http://localhost:3333` en sanity.io/manage → API → CORS origins |
+| `Request error` al **guardar** en Studio | CORS sin "Allow credentials" bloquea requests POST | En CORS origins: activar ✓ **Allow credentials** en cada origen |
+| `Unauthorized - Session not found` | Token inválido o ausente | Crear token Viewer en sanity.io/manage → API → Tokens |
+| `LegacyContentConfigError` | Config en `src/content/config.ts` (path de Astro v5) | Mover a `src/content.config.ts` (Astro v6) y actualizar imports relativos |
+| `InvalidContentEntryDataError` en imagen | Query usa `asset->` que dereferencea el asset; el schema Zod espera referencia | **Nunca usar `asset->` en queries.** Usar solo `image` o `mainImage` |
+| `is not a function` al importar `@sanity/astro` | Vite SSR carga CJS: default export es objeto, no función | Guard: `const sanity = _sanityPkg.default ?? _sanityPkg` en `astro.config.mjs` |
+| `groq` no existe en `@sanity/client` | En v6+ fue movido al paquete independiente `groq` | `import groq from 'groq'` (default export, no named) |
+| `NoAdapterInstalled` con Studio embebido | `@sanity/astro` inyecta rutas con `prerender:false`, incompatible con `output:'static'` | Quitar `studioBasePath` del config. Studio vive en `sanity.studio` o `localhost:3333` |
+| `EBADENGINE` warnings de Node.js | Node < 22.12 instalado en el sistema | `nvm install 22 && nvm use 22` (o fnm) |
+| `bunx sanity@latest init` falla por versión de Node | Bun reporta Node v22.11.0 como `process.version` | Usar `npx sanity@latest init` (usa el Node del sistema) después de actualizar Node |
+
+### Errores de deploy en Netlify
+
+| Error | Causa | Solución |
+|-------|-------|---------|
+| Netlify usa `npm` en vez de `bun` | `bun.lock` en `.gitignore` o ausente; Netlify no lo detecta | 1) Commitear `bun.lock`. 2) Agregar `"packageManager": "bun@x.x.x"` al `package.json` |
+| `ERESOLVE` peer dependency | `@sanity/astro@3.x` requiere `@sanity/client@^7.x` | `bun add @sanity/client@latest` |
+| `ETARGET: yaml@x.x.x not found` | npm no resuelve versiones del lockfile de bun | Se resuelve al usar bun correctamente (fix del punto anterior) |
+| Secret scan falla por `SANITY_STUDIO_*` | Netlify detecta nombres de variable en `.env.example` | Comentar esas líneas en `.env.example` — son solo para uso local |
+| Secret scan falla por `PUBLIC_*` | El valor del project ID aparece en el HTML generado (comportamiento correcto de `PUBLIC_*`) | Agregar en `netlify.toml`: `SECRETS_SCAN_OMIT_KEYS = "PUBLIC_SANITY_PROJECT_ID,PUBLIC_SANITY_DATASET"` |
+| Build falla por Node version | `astro.config.mjs` no carga correctamente en Netlify | Verificar `NODE_VERSION = "22"` en `netlify.toml` y `"packageManager"` en `package.json` |

@@ -6,28 +6,64 @@
 
 ## Stack técnico
 
-| Capa | Tecnología | Versión objetivo |
+| Capa | Tecnología | Versión verificada |
 |------|-----------|-----------------|
-| Framework | Astro (SSG mode) | ^5.0.0 |
-| Runtime / Package manager | Bun | latest |
-| CMS | Sanity v3 | ^3.0.0 |
-| Integración Astro ↔ Sanity | @sanity/astro | ^1.1.5 |
+| Framework | Astro (SSG mode) | 6.0.8 |
+| Runtime / Package manager | Bun | 1.3.11 |
+| CMS | Sanity | 3.99.0 |
+| Integración Astro ↔ Sanity | @sanity/astro | 3.3.1 |
+| Cliente Sanity | @sanity/client | 7.20.0 |
 | Rich text | astro-portabletext + @portabletext/types | ^0.11.x |
 | Optimización de imágenes | astro:assets (built-in) | — |
 | Hosting | Netlify | — |
-| GROQ tag template | groq (standalone) | ^3.x |
+| GROQ tag template | groq (standalone) | 3.99.0 |
+| React (para @astrojs/react) | react + react-dom | 19.x |
+
+> ⚠️ Las versiones son las verificadas en producción durante el desarrollo de este PoC.
+> Para el proyecto real, correr `bun add astro@latest @sanity/astro@latest @sanity/client@latest`
+> y verificar que `@sanity/astro` y `@sanity/client` sean versiones de mayor compatibles.
 
 ---
 
-## Notas de compatibilidad (verificadas en bun install + bun run build)
+## Problemas encontrados y soluciones (PoC → Producción)
 
-Las siguientes diferencias respecto a los docs oficiales fueron encontradas y corregidas durante el setup:
+Todo lo que salió mal durante el desarrollo real de este PoC, documentado para no repetirlo.
 
-| Problema | Causa | Solución aplicada |
-|----------|-------|------------------|
-| `@sanity/astro` inyecta la ruta `/studio/[...params]` con `prerender: false` | El README del paquete requiere `output: 'hybrid'` + adapter para el Studio embebido | Se eliminó `studioBasePath` de `astro.config.mjs`. El Studio corre solo con `bunx sanity dev` |
-| `import sanity from '@sanity/astro'` fallaba (`is not a function`) | Vite SSR carga el archivo CJS donde el default export es `{ default: fn }` en vez de `fn` | Interop guard: `const sanity = _sanityPkg.default ?? _sanityPkg` |
-| `import { groq } from '@sanity/client'` no existe en v6 | En `@sanity/client` v6 el tag `groq` fue separado al paquete `groq` | `import groq from 'groq'` (default export en v3.x) |
+### Problemas de código y configuración
+
+| Problema | Causa | Solución |
+|----------|-------|----------|
+| `@sanity/astro` Studio rompe `output: 'static'` | Inyecta ruta con `prerender: false`, requiere adapter | Eliminar `studioBasePath` de `astro.config.mjs`. Studio solo vía `bunx sanity dev` o `sanity.studio` |
+| `import sanity from '@sanity/astro'` → `is not a function` | Vite SSR carga CJS: el default export es `{ default: fn }` en vez de `fn` | Interop guard: `const sanity = _sanityPkg.default ?? _sanityPkg` |
+| `import { groq } from '@sanity/client'` falla | En v6+ el tag `groq` fue separado al paquete `groq` | `import groq from 'groq'` (default export) |
+| `LegacyContentConfigError` al actualizar a Astro v6 | El archivo se movió de `src/content/config.ts` a `src/content.config.ts` | Mover el archivo y actualizar los imports relativos |
+| `InvalidContentEntryDataError` en colección `authors` | `asset->` en GROQ dereferencea el asset (devuelve `_id`) pero el schema Zod espera la referencia (`_ref`) | **Nunca usar `asset->` en queries de Content Collections.** Solo `image` o `mainImage` sin dereferencear |
+| `Configuration must contain 'projectId'` en el Studio browser | `bunx sanity dev` usa Vite con `envPrefix: 'SANITY_STUDIO_'`, no expone `PUBLIC_*` | Agregar `SANITY_STUDIO_PROJECT_ID` y `SANITY_STUDIO_DATASET` al `.env` local (mismos valores que `PUBLIC_*`) |
+| `Request error` al guardar en Studio (error de escritura) | CORS sin "Allow credentials" bloqueaba requests POST credenciados | En sanity.io/manage → CORS origins: activar ✓ **Allow credentials** en cada origen |
+
+### Problemas de deploy en Netlify
+
+| Problema | Causa | Solución |
+|----------|-------|----------|
+| Netlify usa `npm` en vez de `bun` | Bun v1.3+ genera `bun.lock` (texto), Netlify solo detecta `bun.lockb` (binario antiguo) | Agregar `"packageManager": "bun@1.3.11"` al `package.json` |
+| `bun.lock` no commiteado | Estaba en `.gitignore` por error | El lockfile **siempre debe commitearse** — es el equivalente a `package-lock.json` |
+| `ERESOLVE` peer dependency en npm | `@sanity/astro@3.x` requiere `@sanity/client@^7.x`, no `^6.x` | `bun add @sanity/client@latest` para subir a v7 |
+| `ETARGET: yaml@2.8.3 not found` | npm no encontraba versión específica del lockfile de bun | Se resolvió al migrar a bun (Netlify ya usaba bun tras el fix del `packageManager`) |
+| Secret scan falla por `SANITY_STUDIO_*` | Netlify detectó los nombres de variable en `.env.example` | Comentar esas líneas en `.env.example` (son solo para uso local) |
+| Secret scan falla por `PUBLIC_SANITY_PROJECT_ID` | Netlify escanea el build output y encuentra el valor embebido en el HTML (comportamiento esperado de `PUBLIC_*`) | Agregar en `netlify.toml`: `SECRETS_SCAN_OMIT_KEYS = "PUBLIC_SANITY_PROJECT_ID,PUBLIC_SANITY_DATASET"` |
+
+### Regla para variables de entorno — resumen definitivo
+
+| Variable | Tipo | Local `.env` | Netlify env vars | Commiteada en repo |
+|----------|------|:---:|:---:|:---:|
+| `PUBLIC_SANITY_PROJECT_ID` | Pública | ✓ | ✓ | Solo en `.env.example` como placeholder |
+| `PUBLIC_SANITY_DATASET` | Pública | ✓ | ✓ | Solo en `.env.example` como placeholder |
+| `SANITY_API_READ_TOKEN` | **Secreto** | ✓ | ✓ (sensitive) | ❌ Nunca |
+| `SANITY_STUDIO_PROJECT_ID` | Pública | ✓ | ❌ No necesaria | ❌ Solo comentada en `.env.example` |
+| `SANITY_STUDIO_DATASET` | Pública | ✓ | ❌ No necesaria | ❌ Solo comentada en `.env.example` |
+
+> Las `SANITY_STUDIO_*` solo las necesita `bunx sanity dev` en local.
+> En Netlify el Studio no se buildea — vive en `tu-proyecto.sanity.studio`.
 
 ---
 
