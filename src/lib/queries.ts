@@ -6,7 +6,12 @@ import groq from 'groq';
 
 /**
  * All published posts with full data for the Content Collection loader.
- * Sorted newest-first. Dereferences author and resolves image metadata.
+ * Sorted newest-first.
+ *
+ * NOTE: images are returned as reference stubs { asset: { _ref, _type } }.
+ * Do NOT use `asset->` here — it dereferences the asset into a full document
+ * which breaks the Zod schema in content.config.ts and is unnecessary because
+ * @sanity/image-url works with reference stubs.
  */
 export const ALL_POSTS_QUERY = groq`
   *[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
@@ -15,17 +20,11 @@ export const ALL_POSTS_QUERY = groq`
     slug,
     publishedAt,
     excerpt,
-    mainImage {
-      ...,
-      asset->
-    },
+    mainImage,
     "author": author-> {
       name,
       slug,
-      image {
-        ...,
-        asset->
-      }
+      image
     },
     categories[]-> {
       _id,
@@ -36,9 +35,8 @@ export const ALL_POSTS_QUERY = groq`
 `;
 
 /**
- * Single post by slug — used only as a type reference; actual fetching is done
- * through Content Collections (getEntry). Kept here as the single source of
- * truth for GROQ syntax.
+ * Single post by slug — kept as the source of truth for GROQ syntax.
+ * Actual fetching goes through Content Collections (getEntry).
  */
 export const POST_BY_SLUG_QUERY = groq`
   *[_type == "post" && slug.current == $slug][0] {
@@ -47,17 +45,11 @@ export const POST_BY_SLUG_QUERY = groq`
     slug,
     publishedAt,
     excerpt,
-    mainImage {
-      ...,
-      asset->
-    },
+    mainImage,
     "author": author-> {
       name,
       slug,
-      image {
-        ...,
-        asset->
-      }
+      image
     },
     categories[]-> {
       _id,
@@ -77,10 +69,7 @@ export const ALL_AUTHORS_QUERY = groq`
     _id,
     name,
     slug,
-    image {
-      ...,
-      asset->
-    },
+    image,
     bio
   }
 `;
@@ -97,10 +86,7 @@ export const POST_LIST_QUERY = groq`
     slug,
     publishedAt,
     excerpt,
-    mainImage {
-      ...,
-      asset->
-    },
+    mainImage,
     "author": author-> {
       name,
       slug
