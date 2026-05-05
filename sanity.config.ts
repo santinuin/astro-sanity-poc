@@ -1,8 +1,8 @@
 import { defineConfig } from 'sanity';
 import { structureTool } from 'sanity/structure';
 import { dashboardTool } from '@sanity/dashboard';
-import { NetlifyDeployWidget } from './src/dashboard/NetlifyDeployWidget';
 import { schema } from './src/schemas';
+import { NetlifyDeployWidget } from './src/dashboard/NetlifyDeployWidget';
 
 export default defineConfig({
   // SANITY_STUDIO_* → exposed by Sanity CLI's Vite server (bunx sanity dev)
@@ -17,6 +17,7 @@ export default defineConfig({
     dashboardTool({
       widgets: [
         {
+          name: 'netlify-deploy',
           component: NetlifyDeployWidget,
         },
       ],

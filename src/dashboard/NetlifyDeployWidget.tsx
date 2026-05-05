@@ -16,8 +16,8 @@ export const NetlifyDeployWidget = () => {
     message: null,
   });
 
-  const buildHookUrl = 'POC_NETLIFY_BUILD_HOOK';
-  const isConfigured = buildHookUrl !== 'POC_NETLIFY_BUILD_HOOK';
+  const buildHookUrl = 'https://api.netlify.com/build_hooks/69fa0a31c2964016d71a2165';
+  const isConfigured = buildHookUrl.startsWith('https://api.netlify.com/build_hooks/');
 
   const handleDeploy = async () => {
     if (!isConfigured) {
@@ -40,9 +40,6 @@ export const NetlifyDeployWidget = () => {
     try {
       const response = await fetch(buildHookUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
       });
 
       if (!response.ok) {
@@ -89,7 +86,7 @@ export const NetlifyDeployWidget = () => {
           </Text>
         </div>
 
-        <Box>
+        <Box style={{ display: 'flex' }}>
           <Button
             text="Deploy to Netlify"
             onClick={handleDeploy}
@@ -97,7 +94,6 @@ export const NetlifyDeployWidget = () => {
             loading={status.loading}
             tone={status.error ? 'critical' : 'primary'}
             mode="default"
-            size="large"
           />
         </Box>
 
@@ -132,7 +128,7 @@ export const NetlifyDeployWidget = () => {
             borderLeft: '4px solid #2196f3',
           }}>
             <Text size={1} style={{ color: '#1565c0' }}>
-              ⚙️ Build hook not configured. Replace POC_NETLIFY_BUILD_HOOK in sanity.config.ts
+              ⚙️ Build hook not configured. Update buildHookUrl in NetlifyDeployWidget.tsx
             </Text>
           </Box>
         )}
