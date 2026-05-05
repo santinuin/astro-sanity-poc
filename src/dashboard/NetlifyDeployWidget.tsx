@@ -46,13 +46,24 @@ export const NetlifyDeployWidget = () => {
         throw new Error(`Deploy failed: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      // Netlify build hook returns 201 Created with JSON response containing id field
+      let buildId = 'queued';
+      try {
+        const text = await response.text();
+        if (text) {
+          const data = JSON.parse(text);
+          buildId = data.id || 'queued';
+        }
+      } catch {
+        // If JSON parsing fails, that's ok - Netlify still accepted the request
+        buildId = 'queued';
+      }
 
       setStatus({
         loading: false,
         success: true,
         error: null,
-        message: `Deploy queued! Build ID: ${data.id}`,
+        message: `✅ Deploy triggered successfully! Status: ${buildId}`,
       });
 
       // Clear success message after 5 seconds
