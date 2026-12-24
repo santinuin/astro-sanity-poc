@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "packageManager": "bun@1.3.11",
   "scripts": {
+    "postinstall": "node scripts/ci-helper.cjs",
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/ci-helper.cjs && astro build",
     "preview": "astro preview",
     "sanity": "sanity dev",
     "typegen": "sanity typegen generate",
